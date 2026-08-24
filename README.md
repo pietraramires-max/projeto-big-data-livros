@@ -500,3 +500,248 @@ docker compose down -v
 O projeto implementa um pipeline de dados baseado no modelo Medallion, realizando ingestão, armazenamento, processamento, validação de qualidade, criação de indicadores e disponibilização dos resultados para análise.
 
 A solução transforma dados brutos de livros da Amazon em informações estruturadas que podem apoiar análises relacionadas a preços, avaliações, popularidade, países e evolução das publicações.
+
+---
+
+# Como executar o pipeline
+
+Esta seção apresenta o passo a passo necessário para executar o pipeline completo do projeto.
+
+## 1. Pré-requisitos
+
+Para executar o projeto é necessário ter instalado:
+
+- Git
+- Docker Desktop
+- Docker Compose
+
+## 2. Clonar o repositório
+
+```bash
+git clone https://github.com/pietraramires-max/projeto-big-data-livros.git
+cd projeto-big-data-livros
+```
+
+## 3. Subir o ambiente
+
+Execute:
+
+```bash
+docker compose up -d
+```
+
+Verifique se os serviços estão ativos:
+
+```bash
+docker compose ps
+```
+
+O ambiente é composto por:
+
+- MinIO
+- Apache Spark / Jupyter
+- Apache Airflow
+- PostgreSQL
+- Metabase
+
+## 4. Arquitetura do pipeline
+
+O projeto utiliza a arquitetura Medallion:
+
+```text
+Fonte de dados
+      ↓
+Landing / MinIO
+      ↓
+Bronze
+      ↓
+Silver
+      ↓
+Gold
+      ↓
+Consulta / PostgreSQL
+      ↓
+Metabase
+```
+
+### Landing
+
+Armazena os dados brutos antes das transformações.
+
+### Bronze
+
+Realiza a ingestão e preservação dos dados provenientes da Landing.
+
+### Silver
+
+Executa limpeza, padronização, conversão de tipos e tratamento de inconsistências.
+
+### Gold
+
+Produz dados tratados, agregações e indicadores preparados para análise.
+
+## 5. Executar o pipeline
+
+O pipeline pode ser executado por meio do Apache Airflow.
+
+Acesse:
+
+```text
+http://localhost:8081
+```
+
+Credenciais:
+
+```text
+Usuário: admin
+Senha: admin
+```
+
+Na interface do Airflow, localize a DAG:
+
+```text
+pipeline_big_data_livros
+```
+
+Ative a DAG e clique em **Trigger DAG**.
+
+A sequência de processamento é:
+
+```text
+bronze → silver → gold
+```
+
+A execução estará concluída quando as três tarefas estiverem com status `success`.
+
+## 6. Execução pelo Spark
+
+As etapas também podem ser executadas diretamente utilizando Spark.
+
+### Bronze
+
+```bash
+docker compose exec jupyter /usr/local/spark/bin/spark-submit --packages org.apache.hadoop:hadoop-aws:3.3.4 /home/jovyan/processing/pipeline_tasks.py bronze
+```
+
+### Silver
+
+```bash
+docker compose exec jupyter /usr/local/spark/bin/spark-submit --packages org.apache.hadoop:hadoop-aws:3.3.4 /home/jovyan/processing/pipeline_tasks.py silver
+```
+
+### Gold
+
+```bash
+docker compose exec jupyter /usr/local/spark/bin/spark-submit --packages org.apache.hadoop:hadoop-aws:3.3.4 /home/jovyan/processing/pipeline_tasks.py gold
+```
+
+## 7. Indicadores produzidos
+
+A camada Gold disponibiliza dados e indicadores para análise, incluindo:
+
+- quantidade de livros por país;
+- livros por ano;
+- ranking dos principais livros;
+- preço médio;
+- avaliação média;
+- quantidade de avaliações;
+- classificação de preço;
+- classificação de popularidade.
+
+## 8. Consultar os dados
+
+### MinIO
+
+Console:
+
+```text
+http://localhost:9001
+```
+
+No bucket `datalake` podem ser verificadas as diferentes camadas do pipeline.
+
+### Metabase
+
+Acesse:
+
+```text
+http://localhost:3000
+```
+
+O Metabase disponibiliza os resultados processados para consulta e visualização por meio de dashboards.
+
+### Jupyter
+
+Acesse:
+
+```text
+http://localhost:8888
+```
+
+Token:
+
+```text
+bigdata
+```
+
+O Jupyter pode ser utilizado para consultas e validações utilizando PySpark.
+
+## 9. Logs de execução
+
+Os logs podem ser consultados diretamente pela interface do Apache Airflow.
+
+Também podem ser visualizados pelo terminal:
+
+```bash
+docker compose logs airflow
+```
+
+Para acompanhar os logs continuamente:
+
+```bash
+docker compose logs -f airflow
+```
+
+Os logs permitem acompanhar a execução das tarefas e identificar eventuais falhas durante o processamento.
+
+## 10. Portas utilizadas
+
+| Serviço | Endereço |
+|---|---|
+| Jupyter | http://localhost:8888 |
+| Spark UI | http://localhost:8080 |
+| Airflow | http://localhost:8081 |
+| MinIO API | http://localhost:9000 |
+| MinIO Console | http://localhost:9001 |
+| Metabase | http://localhost:3000 |
+| PostgreSQL | localhost:5436 |
+
+## 11. Encerrar o ambiente
+
+Para encerrar os containers:
+
+```bash
+docker compose down
+```
+
+---
+
+## Resultado esperado
+
+Após a execução completa, o fluxo deverá apresentar:
+
+```text
+Landing
+   ↓
+Bronze
+   ↓
+Silver
+   ↓
+Gold
+   ↓
+Indicadores
+   ↓
+Consulta
+```
+
+No Apache Airflow, as tarefas `bronze`, `silver` e `gold` deverão finalizar com status `success`.

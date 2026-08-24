@@ -1,0 +1,70 @@
+services:
+
+  minio:
+    image: minio/minio:latest
+    container_name: livros-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+
+  createbuckets:
+    image: minio/mc:latest
+    container_name: livros-createbuckets
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until /usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin;
+      do
+        echo 'Aguardando MinIO...';
+        sleep 2;
+      done;
+      /usr/bin/mc mb --ignore-existing local/datalake;
+      echo 'Bucket datalake criado.';
+      exit 0;
+      "
+
+  jupyter:
+    image: quay.io/jupyter/pyspark-notebook:spark-3.5.0
+    container_name: livros-jupyter
+    ports:
+      - "8888:8888"
+      - "8080:4040"
+    environment:
+      JUPYTER_TOKEN: bigdata
+    volumes:
+      - ./notebooks:/home/jovyan/work
+      - ./data:/home/jovyan/data
+    depends_on:
+      - minio
+
+
+  postgres-bi:
+    image: postgres:16
+    container_name: livros-postgres-bi
+    environment:
+      POSTGRES_USER: bi
+      POSTGRES_PASSWORD: bi
+      POSTGRES_DB: bi
+    ports:
+      - "5436:5432"
+    volumes:
+      - pgbi-data:/var/lib/postgresql/data
+
+  metabase:
+    image: metabase/metabase:latest
+    container_name: livros-metabase
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres-bi
+
+volumes:
+  minio-data:
+  pgbi-data:

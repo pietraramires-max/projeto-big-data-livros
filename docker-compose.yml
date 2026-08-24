@@ -41,6 +41,7 @@ services:
     volumes:
       - ./notebooks:/home/jovyan/work
       - ./data:/home/jovyan/data
+      - ./processing:/home/jovyan/processing
     depends_on:
       - minio
 
@@ -65,6 +66,40 @@ services:
     depends_on:
       - postgres-bi
 
+  airflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    container_name: livros-airflow
+    depends_on:
+      - minio
+    ports:
+      - "8081:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__EXECUTOR: "SequentialExecutor"
+      AIRFLOW__WEBSERVER__WEB_SERVER_MASTER_TIMEOUT: "300"
+      AIRFLOW__WEBSERVER__WEB_SERVER_WORKER_TIMEOUT: "300"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      JAVA_HOME: "/usr"
+      SPARK_LOCAL_IP: "127.0.0.1"
+      SPARK_LOCAL_HOSTNAME: "localhost"
+      PYSPARK_PYTHON: "python"
+      PYSPARK_DRIVER_PYTHON: "python"
+      MINIO_ENDPOINT: "http://minio:9000"
+      AWS_ACCESS_KEY_ID: "minioadmin"
+      AWS_SECRET_ACCESS_KEY: "minioadmin"
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: "admin"
+      _AIRFLOW_WWW_USER_PASSWORD: "admin"
+    volumes:
+      - ./orchestration/dags:/opt/airflow/dags
+      - ./processing:/opt/airflow/processing
+      - ivy-cache:/home/airflow/.ivy2
+    command: standalone
+
 volumes:
   minio-data:
   pgbi-data:
+  ivy-cache:
